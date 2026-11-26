@@ -28,6 +28,16 @@ namespace ContadorLocPsp
 
         public ReporteLoc AnalizarArchivo(string rutaArchivo)
         {
+            if (string.IsNullOrWhiteSpace(rutaArchivo))
+            {
+                throw new ArgumentException("La ruta del archivo no puede estar vacia.", nameof(rutaArchivo));
+            }
+
+            if (!File.Exists(rutaArchivo))
+            {
+                throw new FileNotFoundException("El archivo a analizar no existe.", rutaArchivo);
+            }
+
             var reporte = new ReporteLoc
             {
                 Archivo = Path.GetFileName(rutaArchivo)
@@ -105,6 +115,7 @@ namespace ContadorLocPsp
         {
             var resultado = new System.Text.StringBuilder();
             bool enCadena = false;
+            bool enCaracter = false;
 
             for (int i = 0; i < linea.Length; i++)
             {
@@ -136,6 +147,21 @@ namespace ContadorLocPsp
                     continue;
                 }
 
+                if (enCaracter)
+                {
+                    if (actual == '\\' && i + 1 < linea.Length)
+                    {
+                        i++;
+                        continue;
+                    }
+                    if (actual == '\'')
+                    {
+                        enCaracter = false;
+                    }
+                    resultado.Append(' ');
+                    continue;
+                }
+
                 if (actual == '/' && siguiente == '/')
                 {
                     break;
@@ -151,6 +177,13 @@ namespace ContadorLocPsp
                 if (actual == '"')
                 {
                     enCadena = true;
+                    resultado.Append(' ');
+                    continue;
+                }
+
+                if (actual == '\'')
+                {
+                    enCaracter = true;
                     resultado.Append(' ');
                     continue;
                 }
@@ -204,19 +237,30 @@ namespace ContadorLocPsp
                 return;
             }
 
-            var analizador = new AnalizadorLocCSharp();
-            ReporteLoc reporte = analizador.AnalizarArchivo(ruta);
-
-            Console.WriteLine($"\nArchivo : {reporte.Archivo}");
-            Console.WriteLine($"Total LOC: {reporte.TotalLoc}\n");
-
-            if (reporte.Partes.Count > 0)
+            try
             {
-                Console.WriteLine("Desglose por clase / parte:");
-                foreach (var parte in reporte.Partes)
+                var analizador = new AnalizadorLocCSharp();
+                ReporteLoc reporte = analizador.AnalizarArchivo(ruta);
+
+                Console.WriteLine($"\nArchivo : {reporte.Archivo}");
+                Console.WriteLine($"Total LOC: {reporte.TotalLoc}\n");
+
+                if (reporte.Partes.Count > 0)
                 {
-                    Console.WriteLine($" - {parte.NombreParte}: {parte.LocParte} LOC | Metodos: {parte.CantidadMetodos}");
+                    Console.WriteLine("Desglose por clase / parte:");
+                    foreach (var parte in reporte.Partes)
+                    {
+                        Console.WriteLine($" - {parte.NombreParte}: {parte.LocParte} LOC | Metodos: {parte.CantidadMetodos}");
+                    }
                 }
+            }
+            catch (UnauthorizedAccessException)
+            {
+                Console.WriteLine("\n[Error] No tienes permisos para leer el archivo.");
+            }
+            catch (IOException ex)
+            {
+                Console.WriteLine($"\n[Error] No se pudo leer el archivo: {ex.Message}");
             }
         }
     }
